@@ -11,9 +11,16 @@ npm install ./nav-mcp-1.1.0.tgz
 npx --no-install playwright install chromium
 ```
 
-Configure o cliente MCP para usar transporte `stdio`, comando `node` e um argumento com o caminho absoluto de `node_modules/teste-playwright/dist/mcp/index.js` dentro da pasta de instalação. O pacote também fornece o executável local `teste-playwright-mcp`.
+Configure o cliente MCP para usar transporte `stdio`, comando `node` e um argumento com o caminho absoluto de `node_modules/nav-mcp/dist/mcp/index.js` dentro da pasta de instalação. O pacote também fornece o executável local `nav-mcp`.
 
-Para recriar o pacote a partir do projeto, rode `npm ci`, `npm run build` e `npm pack --pack-destination dist`. Renomeie o arquivo gerado `teste-playwright-1.1.0.tgz` para `nav-mcp-1.1.0.tgz` ao distribuir. Para trabalhar diretamente no código-fonte, use `npm run --silent start` na pasta do projeto.
+Para gerar o pacote, rode na raiz do projeto:
+
+```powershell
+npm ci
+npm run pack:mcp
+```
+
+O build gera `dist/nav-mcp-1.1.0.tgz`. Para trabalhar diretamente no código-fonte, use `npm run --silent start` na raiz do projeto.
 
 ## Navegação e ações
 

@@ -86,7 +86,7 @@ type BrowserSession = {
 };
 
 export function createMCPServer(profiles = new AuthProfileStore()): McpServer {
-    const server = new McpServer({ name: "Nav", version: "1.1.0" }, {
+    const server = new McpServer({ name: "nav-mcp", version: "1.1.0" }, {
         instructions: [
             "Open a browser session and a tab, then navigate and inspect the tab before acting.",
             "Use element refs from get-page-snapshot with its snapshotId. Refresh the snapshot after navigation or a stale ref.",
