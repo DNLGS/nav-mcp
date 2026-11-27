@@ -15,3 +15,6 @@ node_modules/
 /key.enc
 /uploads/
 /dist/
+/e2e/
+/.github/
+/tests/
