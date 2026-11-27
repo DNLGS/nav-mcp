@@ -1,4 +1,6 @@
-# Servidor MCP de navegador
+# nav-mcp
+
+Servidor MCP para automação de navegador com Playwright.
 
 ## Instalação
 
