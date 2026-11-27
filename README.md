@@ -4,16 +4,16 @@ Servidor MCP para automação de navegador com Playwright.
 
 ## Instalação
 
-Use Node.js 22 ou superior. Em uma pasta destinada à instalação, rode os comandos abaixo com o caminho do pacote gerado.
+Use Node.js 22 ou superior. Copie o pacote `.tgz` para a pasta de instalação e rode os comandos nessa pasta.
 
 ```powershell
-npm install C:/caminho/teste-playwright-1.1.0.tgz
+npm install ./nav-mcp-1.1.0.tgz
 npx --no-install playwright install chromium
 ```
 
 Configure o cliente MCP para usar transporte `stdio`, comando `node` e um argumento com o caminho absoluto de `node_modules/teste-playwright/dist/mcp/index.js` dentro da pasta de instalação. O pacote também fornece o executável local `teste-playwright-mcp`.
 
-Para recriar o pacote a partir do projeto, rode `npm ci`, `npm run build` e `npm pack --pack-destination dist`. Para trabalhar diretamente no código-fonte, use `npm run --silent start` na pasta do projeto.
+Para recriar o pacote a partir do projeto, rode `npm ci`, `npm run build` e `npm pack --pack-destination dist`. Renomeie o arquivo gerado `teste-playwright-1.1.0.tgz` para `nav-mcp-1.1.0.tgz` ao distribuir. Para trabalhar diretamente no código-fonte, use `npm run --silent start` na pasta do projeto.
 
 ## Navegação e ações
 
