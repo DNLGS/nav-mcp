@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist/mcp",
+    "sourceMap": false,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "files": ["src/index.ts"]
+}

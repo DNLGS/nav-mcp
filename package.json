@@ -1,0 +1,36 @@
+{
+  "name": "teste-playwright",
+  "version": "1.1.0",
+  "description": "",
+  "main": "dist/mcp/index.js",
+  "bin": {
+    "teste-playwright-mcp": "dist/mcp/index.js"
+  },
+  "files": ["dist/mcp/**/*.js"],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:test": "tsx src/index.test.ts",
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "guid-ts": "^1.1.2",
+    "playwright": "1.65.1",
+    "zod": "^4.6.7"
+  }
+}
