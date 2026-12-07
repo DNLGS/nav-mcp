@@ -18,8 +18,25 @@ const  actionExe = new ActionExecutor(pageManager);
 const ev = EnvironmentHelper.getInstance("src\\.env.test");
 
 try {
-    await browser.launchBrowser(false);
-    await context.createContext("key.enc");
+    await browser.launchBrowser(false, {args: [
+    '--disable-blink-features=AutomationControlled',
+    '--disable-dev-shm-usage',
+    '--no-sandbox',
+    '--disable-setuid-sandbox',
+    '--disable-web-security',
+    '--disable-features=IsolateOrigins,site-per-process']});
+
+    await context.createContext("", {
+        viewport: {width: 1024, height: 1080},
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        locale: 'pt-BR',
+        timezoneId: 'America/Sao_Paulo',
+        permissions: ['geolocation'],
+        javaScriptEnabled: true,
+        acceptDownloads: true,
+        ignoreHTTPSErrors: false
+    });
+
     const idPage = await pageManager.addPage();
     
     cli: while (true) {

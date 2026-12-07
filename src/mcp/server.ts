@@ -324,7 +324,7 @@ export function createMCPServer(profiles = new AuthProfileStore()): McpServer {
         inputSchema: elementInput.extend({ checked: z.boolean(), timeout: actionTimeout }),
     }, async ({ checked, timeout, ...target }) => {
         const result = await onElement(target, (locator, session) =>
-            session.runAction(executor => executor.setChecked(locator, checked, timeout)),
+            session.runAction(executor => executor.setChecked(locator, checked, definedOptions({ timeout }))),
         );
         return jsonResult(result, !result.success);
     });
@@ -337,7 +337,7 @@ export function createMCPServer(profiles = new AuthProfileStore()): McpServer {
         }),
     }, async ({ option, timeout, ...target }) => {
         const result = await onElement(target, (locator, session) =>
-            session.runAction(executor => executor.selectOption(locator, option, timeout)),
+            session.runAction(executor => executor.selectOption(locator, option, definedOptions({ timeout }))),
         );
         return jsonResult(result, !result.success);
     });
@@ -427,7 +427,7 @@ export function createMCPServer(profiles = new AuthProfileStore()): McpServer {
         description: "Read the accessibility snapshot of one element. Use get-page-snapshot for actionable references.",
         inputSchema: elementInput,
     }, async target => {
-        const snapshot = await onElement(target, PageInspector.getElementSnapshot);
+        const snapshot = await onElement(target, locator => PageInspector.getElementSnapshot(locator));
         return jsonResult({ snapshot });
     });
 

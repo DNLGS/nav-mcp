@@ -102,7 +102,8 @@ export class AuthRecorder {
         private readonly store: AuthProfileStore,
         private readonly launch: () => Promise<Browser> = () => {
             const { AES_KEY: _encryptionKey, ...env } = process.env;
-            return chromium.launch({ headless: false, env });
+            // Installed Google Chrome instead of "Chrome for Testing", without the "controlled by automated test software" bar.
+            return chromium.launch({ headless: false, env, channel: "chrome", ignoreDefaultArgs: ["--enable-automation"] });
         },
     ) {}
 

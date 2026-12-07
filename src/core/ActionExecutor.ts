@@ -48,6 +48,9 @@ export type ClickOptions = Omit<
 };
 
 export type FillOptions = NonNullable<Parameters<Locator["fill"]>[1]>;
+export type SetCheckedOptions = NonNullable<Parameters<Locator["setChecked"]>[1]>;
+export type SelectOptionValues = Parameters<Locator["selectOption"]>[0];
+export type SelectOptionOptions = NonNullable<Parameters<Locator["selectOption"]>[1]>;
 
 export interface NavigationData {
     status: number | null;
@@ -70,16 +73,12 @@ export class ActionExecutor{
         return this.performElementAction<void>(ActionType.Click, () => locator.click(options));
     }
 
-    setChecked(locator: Locator, checked: boolean, timeout?: number): Promise<ActionResult<void>> {
-        return this.performElementAction(ActionType.SetChecked, () =>
-            locator.setChecked(checked, timeout === undefined ? {} : { timeout }),
-        );
+    setChecked(locator: Locator, checked: boolean, options?: SetCheckedOptions): Promise<ActionResult<void>> {
+        return this.performElementAction(ActionType.SetChecked, () => locator.setChecked(checked, options));
     }
 
-    selectOption(locator: Locator, option: { label: string } | { value: string }, timeout?: number): Promise<ActionResult<string[]>> {
-        return this.performElementAction(ActionType.SelectOption, () =>
-            locator.selectOption(option, timeout === undefined ? {} : { timeout }),
-        );
+    selectOption(locator: Locator, values: SelectOptionValues, options?: SelectOptionOptions): Promise<ActionResult<string[]>> {
+        return this.performElementAction(ActionType.SelectOption, () => locator.selectOption(values, options));
     }
 
     private async performElementAction<T>(

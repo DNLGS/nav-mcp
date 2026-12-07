@@ -24,16 +24,16 @@ export class ElementData{
 
 export class PageInspector{
 
-    static async getSnapshotAi(page: Page) : Promise<string>{
-        return page.ariaSnapshot({ mode: "ai", timeout: 5_000 });
+    static async getSnapshotAi(page: Page, options?: Parameters<Page["ariaSnapshot"]>[0]) : Promise<string>{
+        return page.ariaSnapshot({ mode: "ai", timeout: 5_000, ...options });
     }
 
     static async getHTML(page: Page): Promise<string> {
         return page.content();
     }
 
-    static async getScreenshot(page: Page): Promise<Buffer> {
-        return page.screenshot();
+    static async getScreenshot(page: Page, options?: Parameters<Page["screenshot"]>[0]): Promise<Buffer> {
+        return page.screenshot(options);
     }
 
     static findByRole(
@@ -41,16 +41,17 @@ export class PageInspector{
         name: string,
         page: Page,
         exact = false,
+        options?: Parameters<Page["getByRole"]>[1],
     ): Locator {
-        return page.getByRole(role, { name, exact });
+        return page.getByRole(role, { ...options, name, exact });
     }
 
     static findByLabel(page: Page, label: string, exact = false): Locator{
         return page.getByLabel(label, { exact });
     }
 
-    static async getElementSnapshot(locator: Locator): Promise<string>{
-        return locator.ariaSnapshot({mode:"ai"});
+    static async getElementSnapshot(locator: Locator, options?: Parameters<Locator["ariaSnapshot"]>[0]): Promise<string>{
+        return locator.ariaSnapshot({ mode: "ai", ...options });
     }
 
     static async getElementInfo(locator: Locator): Promise<ElementData[]> {

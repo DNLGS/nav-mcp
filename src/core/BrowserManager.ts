@@ -1,18 +1,31 @@
-import { chromium, type Browser} from "playwright";
+import type { Browser, LaunchOptions } from "playwright";
+import { chromium } from "playwright-extra";
+import StealthPlugin from "puppeteer-extra-plugin-stealth";
+
+const stealth = StealthPlugin();
+// Its fixed ["en-US","en"] would contradict the per-context locale (e.g. the proxy's country).
+stealth.enabledEvasions.delete("navigator.languages");
+chromium.use(stealth);
+
+export type BrowserLauncher = (options: LaunchOptions) => Promise<Browser>;
+
+// Local Chromium; the Cloudflare worker passes its own launcher instead.
+const launchLocal: BrowserLauncher = options => {
+    const env = Object.fromEntries(Object.entries(options.env ?? process.env).filter(([name]) => name.toUpperCase() !== "AES_KEY"));
+    // Installed Google Chrome instead of "Chrome for Testing", without the "controlled by automated test software" bar.
+    return chromium.launch({channel: "chrome", ignoreDefaultArgs: ["--enable-automation"], ...options, env});
+};
 
 export class BrowserManager
 {
     private browser: Browser|null = null;
     private opening: Promise<void>|undefined;
-    constructor(){
-        this.browser = null;
-    }
+    constructor(private readonly launcher: BrowserLauncher = launchLocal){}
 
-    async launchBrowser(headless: boolean): Promise<void>{
+    async launchBrowser(headless: boolean, options?: LaunchOptions): Promise<void>{
         if (this.browser) return;
 
-        const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "AES_KEY"));
-        this.opening ??= chromium.launch({headless, env}).then(
+        this.opening ??= this.launcher({...options, headless}).then(
             browser=>{
                 this.browser = browser
             }).finally(()=>{
