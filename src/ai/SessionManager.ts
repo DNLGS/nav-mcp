@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "playwright";
+import type { BrowserContext, LaunchOptions, Page } from "playwright";
 import { ActionExecutor } from "../core/ActionExecutor.js";
 import { BrowserManager } from "../core/BrowserManager.js";
 import { ContextManager } from "../core/ContextManager.js";
@@ -29,7 +29,8 @@ function Monitor(
 }
 
 export class SessionManager {
-    private readonly timeout = 5 * 60_000;
+    // Idle time before closing; 0 keeps the session open until closed explicitly.
+    private timeout = 5 * 60_000;
 
     private timer?: ReturnType<typeof setTimeout>;
     private expiresAt: number = 0;
@@ -42,10 +43,16 @@ export class SessionManager {
 
     private constructor() {}
 
-    public static async create(headless: boolean, storageState?: Awaited<ReturnType<BrowserContext["storageState"]>>): Promise<SessionManager> {
+    public static async create(
+        headless: boolean,
+        storageState?: Awaited<ReturnType<BrowserContext["storageState"]>>,
+        launchOptions?: LaunchOptions,
+        timeoutMs = 5 * 60_000,
+    ): Promise<SessionManager> {
         const session = new SessionManager();
+        session.timeout = timeoutMs;
         try {
-            await session.browser.launchBrowser(headless);
+            await session.browser.launchBrowser(headless, launchOptions);
             session.browser.getBrowser().once("disconnected", () => {
                 void session.closeBrowserSession().catch(() => console.error("Failed to close the disconnected browser session."));
             });
@@ -73,11 +80,12 @@ export class SessionManager {
     public get remaining(): number {
         return this.closed
             ? 0
-            : Math.max(0, this.expiresAt - Date.now());
+            : this.timeout ? Math.max(0, this.expiresAt - Date.now()) : Infinity;
     }
 
     private restart(): void {
         clearTimeout(this.timer);
+        if (!this.timeout) return;
 
         this.expiresAt = Date.now() + this.timeout;
 

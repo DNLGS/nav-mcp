@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sessões de navegação</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --muted: #888; --accent: #2f6fde; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1200px; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  section { border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+  label { display: block; margin-bottom: 8px; }
+  label.inline { display: inline-flex; gap: 6px; align-items: center; margin-right: 16px; }
+  input[type=text], input[type=url], input[type=number], textarea, select { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+  textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: 12px; }
+  button { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .error { color: #d33; white-space: pre-wrap; }
+  .session { border-top: 1px solid var(--line); padding: 10px 0; }
+  .session:first-of-type { border-top: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tab { display: grid; grid-template-columns: 1fr 260px auto; gap: 8px; margin: 6px 0 0 12px; align-items: center; }
+  .tab .url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
+  img.shot { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  th, td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; max-width: 420px; overflow-wrap: anywhere; }
+  pre { margin: 0; white-space: pre-wrap; font-size: 12px; max-height: 320px; overflow: auto; }
+  .result { border-top: 1px solid var(--line); padding: 8px 0; }
+  .result > div:last-child { max-height: 340px; overflow: auto; margin-top: 6px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } .tab { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Sessões de navegação</h1>
+
+<section>
+  <h2>Nova sessão</h2>
+  <form id="create">
+    <div class="grid">
+      <div>
+        <label>ID (opcional)<input type="text" name="id" placeholder="gerado automaticamente"></label>
+        <label>URL inicial (opcional)<input type="url" name="url" placeholder="https://..."></label>
+        <label class="inline"><input type="checkbox" name="headless" checked> Headless (sem janela)</label>
+        <label class="inline"><input type="checkbox" name="light"> Modo leve (sem imagens)</label>
+        <div class="row" style="margin-top:8px">
+          <label class="inline"><input type="radio" name="close" value="timeout" checked> Fechar após
+            <input type="number" name="timeoutMin" value="5" min="1" max="1440" style="width:70px"> min sem uso</label>
+          <label class="inline"><input type="radio" name="close" value="never"> Sempre aberta</label>
+        </div>
+      </div>
+      <label>Cookies de entrada (JSON: array, <code>{cookies:[...]}</code> ou export de extensão)
+        <textarea name="cookies" placeholder='[{"name":"sid","value":"...","domain":".site.com"}]'></textarea>
+      </label>
+    </div>
+    <div class="row"><button class="primary">Abrir sessão</button><span id="createMsg"></span></div>
+  </form>
+</section>
+
+<section>
+  <div class="row" style="justify-content:space-between"><h2>Sessões abertas</h2><button id="refresh">Atualizar</button></div>
+  <p class="muted">Sessões com timeout fecham sozinhas após o tempo sem uso; "sempre aberta" só fecha no botão Fechar ou ao parar o servidor. A lista só atualiza com a aba visível, a cada 10 s.</p>
+  <div id="sessions"></div>
+</section>
+
+<section>
+  <div class="row" style="justify-content:space-between"><h2>Dados</h2><span class="muted">Também gravados em web-data/results.jsonl</span></div>
+  <div id="results" class="muted">Rode uma automação numa aba para ver os dados aqui.</div>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+let automations = [];
+const shots = new Map(); // pageId -> blob URL, survives list re-renders
+
+async function api(path, options = {}) {
+  const res = await fetch(path, options.body ? { ...options, headers: { "content-type": "application/json" }, body: JSON.stringify(options.body) } : options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null));
+  return node;
+}
+
+async function busy(button, task) {
+  button.disabled = true;
+  try { return await task(); } catch (e) { alert(e.message); } finally { button.disabled = false; }
+}
+
+function fmt(session) {
+  if (session.starting) return "abrindo…";
+  if (session.remainingMs == null) return "sempre aberta";
+  const s = Math.round(session.remainingMs / 1000);
+  return `fecha em ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function renderTab(session, tab) {
+  const shot = el("div");
+  if (shots.has(tab.id)) shot.append(el("img", { className: "shot", src: shots.get(tab.id) }));
+  const select = el("select", {}, ...automations.map(a => el("option", { value: a.name, title: a.description }, `${a.name} — ${a.description}`)));
+  const input = el("input", { type: "text", placeholder: "input da automação (opcional)" });
+  const go = el("input", { type: "url", placeholder: "ir para URL…", value: tab.url === "about:blank" ? "" : tab.url });
+  const base = `/api/sessions/${encodeURIComponent(session.id)}/pages/${encodeURIComponent(tab.id)}`;
+
+  const goBtn = el("button", { textContent: "Ir", onclick: () => busy(goBtn, async () => {
+    const r = await api(`${base}/goto`, { method: "POST", body: { url: go.value } });
+    if (!r.success) alert(r.error);
+    load();
+  }) });
+  const shotBtn = el("button", { textContent: "Print", onclick: () => busy(shotBtn, async () => {
+    const res = await fetch(`${base}/screenshot`);
+    if (!res.ok) throw new Error((await res.json()).error);
+    if (shots.has(tab.id)) URL.revokeObjectURL(shots.get(tab.id));
+    shots.set(tab.id, URL.createObjectURL(await res.blob()));
+    shot.replaceChildren(el("img", { className: "shot", src: shots.get(tab.id) }));
+  }) });
+  const runBtn = el("button", { textContent: "Rodar", onclick: () => busy(runBtn, async () => {
+    await api(`${base}/run`, { method: "POST", body: { automation: select.value, input: input.value } });
+    loadResults();
+  }) });
+
+  return el("div", {},
+    el("div", { className: "tab" },
+      el("div", { className: "row" }, go, goBtn, shotBtn),
+      el("div", { className: "row" }, select, input),
+      runBtn),
+    el("div", { style: "margin-left:12px" }, shot));
+}
+
+function renderSession(s) {
+  const id = encodeURIComponent(s.id);
+  const closeBtn = el("button", { textContent: "Fechar", onclick: () => busy(closeBtn, async () => { await api(`/api/sessions/${id}`, { method: "DELETE" }); load(); }) });
+  const tabBtn = el("button", { textContent: "Nova aba", onclick: () => busy(tabBtn, async () => { await api(`/api/sessions/${id}/pages`, { method: "POST" }); load(); }) });
+  const syncBtn = el("button", { textContent: "Sincronizar abas", title: "Lê as abas abertas no navegador (conta como uso)", onclick: () => busy(syncBtn, async () => { await api(`/api/sessions/${id}/pages`); load(); }) });
+  return el("div", { className: "session" },
+    el("div", { className: "row" },
+      el("strong", { textContent: s.id }),
+      el("span", { className: "muted", textContent: `${s.headless ? "headless" : "com janela"}${s.light ? " · leve" : ""} · ${fmt(s)}` }),
+      tabBtn, syncBtn, closeBtn),
+    ...s.pages.filter(p => !p.closed).map(p => renderTab(s, p)));
+}
+
+// Arrays of objects or arrays become a table; everything else is shown as JSON.
+function renderData(data) {
+  if (Array.isArray(data) && data.length && data.every(r => r && typeof r === "object")) {
+    const rows = data.slice(0, 500);
+    const arrays = rows.every(Array.isArray);
+    const cols = arrays ? [] : [...new Set(rows.flatMap(Object.keys))];
+    const head = arrays ? null : el("tr", {}, ...cols.map(c => el("th", { textContent: c })));
+    const body = rows.map(r => el("tr", {}, ...(arrays ? r : cols.map(c => r[c])).map(v => el("td", { textContent: typeof v === "object" ? JSON.stringify(v) : String(v ?? "") }))));
+    return el("div", {}, el("table", {}, head, ...body), data.length > 500 ? el("p", { className: "muted", textContent: `mostrando 500 de ${data.length}` }) : null);
+  }
+  return el("pre", { textContent: typeof data === "string" ? data : JSON.stringify(data, null, 2) });
+}
+
+async function loadResults() {
+  const results = await api("/api/results");
+  if (!results.length) return;
+  $("#results").className = "";
+  $("#results").replaceChildren(...results.slice(0, 20).map(r => el("div", { className: "result" },
+    el("div", { className: "row" },
+      el("strong", { textContent: r.automation }),
+      el("span", { className: "muted", textContent: `${r.sessionId} · ${new Date(r.at).toLocaleTimeString()}${r.input ? ` · ${r.input}` : ""}` }),
+      el("button", { textContent: "Copiar JSON", onclick: () => navigator.clipboard.writeText(JSON.stringify(r.data, null, 2)) })),
+    r.ok ? renderData(r.data) : el("div", { className: "error", textContent: r.data }))));
+}
+
+async function load() {
+  try {
+    const list = await api("/api/sessions");
+    $("#sessions").replaceChildren(...(list.length ? list.map(renderSession) : [el("p", { className: "muted", textContent: "Nenhuma sessão aberta." })]));
+  } catch (e) {
+    $("#sessions").replaceChildren(el("p", { className: "error", textContent: e.message }));
+  }
+}
+
+$("#create").onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target, button = f.querySelector("button");
+  $("#createMsg").textContent = "Abrindo navegador…";
+  $("#createMsg").className = "muted";
+  button.disabled = true;
+  try {
+    const r = await api("/api/sessions", { method: "POST", body: {
+      id: f.id.value, url: f.url.value, cookies: f.cookies.value, headless: f.headless.checked, light: f.light.checked,
+      timeoutMin: f.close.value === "never" ? 0 : Number(f.timeoutMin.value),
+    } });
+    $("#createMsg").textContent = r.navigation && !r.navigation.success ? `Aberta, mas a navegação falhou: ${r.navigation.error}` : `Sessão ${r.id} aberta.`;
+    f.id.value = "";
+  } catch (e) {
+    $("#createMsg").textContent = e.message;
+    $("#createMsg").className = "error";
+  } finally {
+    button.disabled = false;
+    load();
+  }
+};
+$("#refresh").onclick = load;
+
+// Polling only while the page is visible, and it never touches the browsers (server returns cached data).
+setInterval(() => { if (!document.hidden && !document.activeElement?.matches("input, textarea, select")) load(); }, 10_000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+
+api("/api/automations").then(a => { automations = a; load(); loadResults(); });
+</script>
+</body>
+</html>
